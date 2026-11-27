@@ -6,6 +6,7 @@ import { PaginaPerfil } from "./Perfil";
 import { SidebarForum } from "../componentes/sidebar";
 import { converterImagemParaDataURL } from "../dados/imagens";
 import { carregarPosts, salvarPosts } from "../dados/armazenamento";
+import { createPortal } from "react-dom";
 
 {/*const navigate = useNavigate(); */}
 function Icon({ name, size = 18 }) {
@@ -329,6 +330,10 @@ export default function Forum({ currentUser, onLogout, onUpdateUser }) {
     const [search, setSearch] = useState("");
     const [activeTag,setActiveTag] = useState([]);
     const [showTags, setShowTags] = useState(false);
+    const [tagsMenuPosition, setTagsMenuPosition] = useState({
+        top: 0,
+        left: 0,
+    });
 
     const [orderBy, setOrderBy] = useState("activity");
     const [viewMode, setViewMode] = useState(() => {
@@ -690,7 +695,7 @@ export default function Forum({ currentUser, onLogout, onUpdateUser }) {
             )
         );
 
-        setContextMenu(null);
+        setPostContextMenu(null);
     };
 
     const handleDeleteTag = (tagID) => {
@@ -720,7 +725,7 @@ export default function Forum({ currentUser, onLogout, onUpdateUser }) {
         setActiveTag(prev => prev.filter(id => id !== tagID));
         setNewPostTags(prev => prev.filter(id => id !== tagID));
         setEditPostTags(prev => prev.filter(id => id !== tagID));
-        setContextMenu(null);
+        setPostContextMenu(null);
     };
 
     return (
@@ -1027,30 +1032,48 @@ export default function Forum({ currentUser, onLogout, onUpdateUser }) {
                 {/* Separador */}
                 <div className="h-6 shrink-0 border-l border-[#D5E0EA]" />
 
-                {/* Tags populares */}
-                <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1">
-                    {popularTags.map((tag) => (
-                        <button
-                            key={tag.TagID}
-                            onClick={() => handleTagChange(tag.TagID)}
-                            className={`h-8 shrink-0 rounded-full border px-3 text-xs font-medium transition ${
-                                activeTag.includes(tag.TagID)
-                                    ? "border-[#073B70] bg-[#073B70] text-white"
-                                    : "border-[#D5E0EA] bg-white text-[#496174] hover:border-[#9BBBD8] hover:bg-[#EAF2F8] hover:text-[#073B70]"
-                            }`}
-                        >
-                            {tag.TagDesc}
-                        </button>
-                    ))}
+                    {/* Tags populares */}
+                    <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1">
+                        {popularTags.map((tag) => (
+                            <button
+                                key={tag.TagID}
+                                onClick={() => handleTagChange(tag.TagID)}
+                                className={`h-8 shrink-0 rounded-full border px-3 text-xs font-medium transition ${
+                                    activeTag.includes(tag.TagID)
+                                        ? "border-[#073B70] bg-[#073B70] text-white"
+                                        : "border-[#D5E0EA] bg-white text-[#496174] hover:border-[#9BBBD8] hover:bg-[#EAF2F8] hover:text-[#073B70]"
+                                }`}
+                            >
+                                {tag.TagDesc}
+                            </button>
+                        ))}
+                    </div>
 
-                    {/* Dropdown de todas as tags */}
-                    <div className="relative shrink-0">
+                    {/* Botão de todas as tags */}
+                    <div className="relative z-[100] shrink-0">
                         <button
-                            onClick={() => {
-                                setShowTags(prev => !prev);
+                            onClick={(e) => {
+                                if (showTags) {
+                                    setShowTags(false);
+                                    setShowTagManager(false);
+                                    return;
+                                }
+
+                                const rect = e.currentTarget.getBoundingClientRect();
+
+                                setTagsMenuPosition({
+                                    top: rect.bottom + 8,
+                                    left: Math.max(
+                                        8,
+                                        Math.min(rect.left, window.innerWidth - 272)
+                                    ),
+                                });
+
+                                setShowTags(true);
                                 setShowTagManager(false);
-                                setContextMenu(null);
+                                setPostContextMenu(null);
                             }}
+                            aria-expanded={showTags}
                             className={`flex h-8 items-center gap-2 rounded-full border px-3 text-xs font-semibold transition ${
                                 showTags || allTags.some(tag => activeTag.includes(tag.TagID))
                                     ? "border-[#9BBBD8] bg-[#EAF2F8] text-[#073B70]"
@@ -1060,123 +1083,156 @@ export default function Forum({ currentUser, onLogout, onUpdateUser }) {
                             Todas as tags
                             <Icon name="chevron" size={12} />
                         </button>
+                    </div>
 
-                        {showTags && (
-                            <>
-                                <div className="absolute left-0 top-full z-50 mt-2 w-52 rounded-xl border border-[#D5E0EA] bg-white p-2 shadow-xl">
+                    {/* Dropdown renderizado fora da área de rolagem */}
+                    {showTags && createPortal(
+                        <>
+                            {/* Fundo para fechar ao clicar fora */}
+                            <div
+                                className="fixed inset-0 z-[190]"
+                                onClick={() => {
+                                    setShowTags(false);
+                                    setShowTagManager(false);
+                                }}
+                            />
 
-                                    <p className="px-2 py-2 text-[10px] font-bold uppercase tracking-wider text-[#7892A8]">
-                                        Filtrar por tag
-                                    </p>
+                            {/* Lista de tags */}
+                            <div
+                                className="fixed z-[200] w-52 rounded-xl border border-[#D5E0EA] bg-white p-2 shadow-xl"
+                                style={{
+                                    top: tagsMenuPosition.top,
+                                    left: tagsMenuPosition.left,
+                                }}
+                            >
+                                <p className="px-2 py-2 text-[10px] font-bold uppercase tracking-wider text-[#7892A8]">
+                                    Filtrar por tag
+                                </p>
 
-                                    <div className="max-h-52 overflow-y-auto">
-                                        {allTags.map((tag) => (
-                                            <button
-                                                key={tag.TagID}
-                                                onClick={() => handleTagChange(tag.TagID)}
-                                                className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs transition ${
-                                                    activeTag.includes(tag.TagID)
-                                                        ? "bg-[#EAF2F8] font-semibold text-[#073B70]"
-                                                        : "text-[#496174] hover:bg-[#F2F6FA]"
-                                                }`}
-                                            >
-                                                <span className={`flex h-4 w-4 items-center justify-center rounded border ${
+                                <div className="max-h-52 overflow-y-auto">
+                                    {allTags.map((tag) => (
+                                        <button
+                                            key={tag.TagID}
+                                            onClick={() => handleTagChange(tag.TagID)}
+                                            className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs transition ${
+                                                activeTag.includes(tag.TagID)
+                                                    ? "bg-[#EAF2F8] font-semibold text-[#073B70]"
+                                                    : "text-[#496174] hover:bg-[#F2F6FA]"
+                                            }`}
+                                        >
+                                            <span
+                                                className={`flex h-4 w-4 items-center justify-center rounded border ${
                                                     activeTag.includes(tag.TagID)
                                                         ? "border-[#073B70] bg-[#073B70] text-white"
                                                         : "border-[#C8D5E1] bg-white"
-                                                }`}>
-                                                    {activeTag.includes(tag.TagID) && "✓"}
-                                                </span>
-
-                                                {tag.TagDesc}
-                                            </button>
-                                        ))}
-                                    </div>
-
-                                    {isAdmin && (
-                                        <>
-                                            <div className="my-2 border-t border-[#E5EBF1]" />
-                                            <button
-                                                onClick={() => setShowTagManager(prev => !prev)}
-                                                className="w-full rounded-lg px-2 py-2 text-left text-xs font-semibold text-[#2672B8] transition hover:bg-[#F2F6FA]"
+                                                }`}
                                             >
-                                                Gerenciar tags
-                                            </button>
-                                        </>
-                                    )}
+                                                {activeTag.includes(tag.TagID) && "✓"}
+                                            </span>
+
+                                            {tag.TagDesc}
+                                        </button>
+                                    ))}
                                 </div>
 
-                                {/* Gerenciador de tags */}
-                                {isAdmin && showTagManager && (
-                                    <div className="absolute left-0 top-full z-[60] mt-2 w-64 rounded-xl border border-[#D5E0EA] bg-white p-3 shadow-xl">
+                                {isAdmin && (
+                                    <>
+                                        <div className="my-2 border-t border-[#E5EBF1]" />
 
-                                        <div className="mb-3 flex items-center justify-between">
-                                            <p className="text-sm font-bold text-[#073B70]">
-                                                Gerenciar tags
-                                            </p>
-
-                                            <button
-                                                onClick={() => setShowTagManager(false)}
-                                                className="rounded-md p-1 text-gray-400 transition hover:bg-red-50 hover:text-red-600"
-                                                title="Fechar"
-                                            >
-                                                ✕
-                                            </button>
-                                        </div>
-
-                                        <form onSubmit={handleCreateTag} className="flex gap-2">
-                                            <input
-                                                type="text"
-                                                value={newTagName}
-                                                onChange={(e) => setNewTagName(e.target.value)}
-                                                placeholder="Nome da nova tag"
-                                                maxLength={30}
-                                                className="min-w-0 flex-1 rounded-lg border border-[#D5E0EA] bg-[#FAFCFE] px-3 py-2 text-xs text-[#183247] outline-none focus:border-[#2672B8]"
-                                            />
-
-                                            <button
-                                                type="submit"
-                                                disabled={!newTagName.trim()}
-                                                className="rounded-lg bg-[#073B70] px-3 text-sm font-semibold text-white transition hover:bg-[#052C54] disabled:opacity-40"
-                                                title="Adicionar tag"
-                                            >
-                                                +
-                                            </button>
-                                        </form>
-
-                                        <div className="my-3 border-t border-[#E5EBF1]" />
-
-                                        <div className="max-h-56 overflow-y-auto">
-                                            {allTags.map((tag) => (
-                                                <div
-                                                    key={tag.TagID}
-                                                    onContextMenu={(e) => {
-                                                        e.preventDefault();
-                                                        setContextMenu({
-                                                            tagID: tag.TagID,
-                                                            x: e.clientX,
-                                                            y: e.clientY,
-                                                        });
-                                                    }}
-                                                    className="cursor-context-menu rounded-lg border-b border-[#F0F3F6] px-2 py-3 text-xs text-[#496174] transition hover:bg-[#F2F6FA]"
-                                                    title="Clique com o botão direito para gerenciar"
-                                                >
-                                                    {tag.TagDesc}
-                                                </div>
-                                            ))}
-
-                                            {allTags.length === 0 && (
-                                                <p className="py-3 text-center text-xs text-gray-400">
-                                                    Nenhuma tag cadastrada.
-                                                </p>
-                                            )}
-                                        </div>
-                                    </div>
+                                        <button
+                                            onClick={() => setShowTagManager(prev => !prev)}
+                                            className="w-full rounded-lg px-2 py-2 text-left text-xs font-semibold text-[#2672B8] transition hover:bg-[#F2F6FA]"
+                                        >
+                                            Gerenciar tags
+                                        </button>
+                                    </>
                                 )}
-                            </>
-                        )}
-                    </div>
-                </div>
+                            </div>
+
+                            {/* Gerenciador de tags */}
+                            {isAdmin && showTagManager && (
+                                <div
+                                    className="fixed z-[210] w-64 rounded-xl border border-[#D5E0EA] bg-white p-3 shadow-xl"
+                                    style={{
+                                        top: tagsMenuPosition.top,
+                                        left: tagsMenuPosition.left,
+                                    }}
+                                >
+                                    <div className="mb-3 flex items-center justify-between">
+                                        <p className="text-sm font-bold text-[#073B70]">
+                                            Gerenciar tags
+                                        </p>
+
+                                        <button
+                                            onClick={() => setShowTagManager(false)}
+                                            className="rounded-md p-1 text-gray-400 transition hover:bg-red-50 hover:text-red-600"
+                                            title="Fechar"
+                                        >
+                                            ✕
+                                        </button>
+                                    </div>
+
+                                    <form onSubmit={handleCreateTag} className="flex gap-2">
+                                        <input
+                                            type="text"
+                                            value={newTagName}
+                                            onChange={(e) => setNewTagName(e.target.value)}
+                                            placeholder="Nome da nova tag"
+                                            maxLength={30}
+                                            className="min-w-0 flex-1 rounded-lg border border-[#D5E0EA] bg-[#FAFCFE] px-3 py-2 text-xs text-[#183247] outline-none focus:border-[#2672B8]"
+                                        />
+
+                                        <button
+                                            type="submit"
+                                            disabled={!newTagName.trim()}
+                                            className="rounded-lg bg-[#073B70] px-3 text-sm font-semibold text-white transition hover:bg-[#052C54] disabled:opacity-40"
+                                            title="Adicionar tag"
+                                        >
+                                            +
+                                        </button>
+                                    </form>
+
+                                    <div className="my-3 border-t border-[#E5EBF1]" />
+
+                                    <div className="max-h-56 overflow-y-auto">
+                                        {allTags.map((tag) => (
+                                            <div
+                                                key={tag.TagID}
+                                                className="rounded-lg border-b border-[#F0F3F6] px-2 py-3 text-xs text-[#496174]"
+                                            >
+                                                {tag.TagDesc}
+
+                                                <div className="mt-2 flex gap-2">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleEditTag(tag.TagID)}
+                                                        className="text-[11px] font-semibold text-[#2672B8] hover:underline"
+                                                    >
+                                                        Renomear
+                                                    </button>
+
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDeleteTag(tag.TagID)}
+                                                        className="text-[11px] font-semibold text-red-600 hover:underline"
+                                                    >
+                                                        Excluir
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))}
+
+                                        {allTags.length === 0 && (
+                                            <p className="py-3 text-center text-xs text-gray-400">
+                                                Nenhuma tag cadastrada.
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+                        </>,
+                        document.body
+                    )}
             </nav>
 
             {/* Lista de postagens */}
