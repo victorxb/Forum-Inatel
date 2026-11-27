@@ -1,4 +1,3 @@
-
 function Icon({ name, size = 18 }) {
     const common = {
         width: size,
@@ -122,8 +121,8 @@ export function SidebarForum({
 
             {/* Logo oficial */}
             <div className="mb-6 flex items-center justify-center px-2">
-                <img
-                    src="/inatel.png"
+                <img 
+                    src={`${import.meta.env.BASE_URL}inatel.png`} 
                     alt="Inatel"
                     className="h-auto w-full max-w-[170px] object-contain"
                 />
